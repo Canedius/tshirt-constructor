@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Конструктор принту</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #0e0e1a;
+  color: #dde;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  background: #13131f;
+  border-right: 1px solid #1e1e35;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: #1e1e35; }
+
+.sidebar-logo {
+  padding: 16px 18px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #ff4d6d;
+  border-bottom: 1px solid #1e1e35;
+  flex-shrink: 0;
+}
+.sidebar-logo span {
+  font-size: 10px;
+  color: #445;
+  display: block;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+
+.section {
+  padding: 12px 14px;
+  border-bottom: 1px solid #1a1a2e;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.section-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #444466;
+}
+
+.btn {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.1s;
+  width: 100%;
+  text-align: left;
+}
+.btn:active { transform: scale(0.97); }
+.btn-red   { background: #ff4d6d; color: #fff; }
+.btn-red:hover { background: #e83558; }
+.btn-blue  { background: #1b2a4a; color: #7ab3f5; }
+.btn-blue:hover { background: #243a60; }
+.btn-dark  { background: #1a1a2e; color: #9090b0; }
+.btn-dark:hover { background: #22223a; }
+.btn-green { background: #0d3321; color: #5dba7d; }
+.btn-green:hover { background: #154428; }
+.btn-ghost { background: transparent; border: 1px solid #2a2a40; color: #778; }
+.btn-ghost:hover { border-color: #444; color: #aaa; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+.swatch {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: border-color 0.15s, transform 0.12s;
+}
+.swatch:hover { transform: scale(1.18); }
+.swatch.active { border-color: #ff4d6d; }
+
+.row { display: flex; align-items: center; gap: 8px; }
+.row label { font-size: 11px; color: #667; flex: 1; }
+
+input[type="text"] {
+  width: 100%;
+  padding: 7px 10px;
+  background: #0a0a18;
+  border: 1px solid #1e1e35;
+  border-radius: 5px;
+  color: #dde;
+  font-size: 12px;
+  outline: none;
+}
+input[type="text"]:focus { border-color: #ff4d6d44; }
+
+input[type="color"] {
+  width: 30px; height: 24px;
+  border: none; border-radius: 4px;
+  cursor: pointer; background: none; padding: 0;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: #ff4d6d;
+}
+
+select {
+  width: 100%;
+  background: #0a0a18;
+  border: 1px solid #1e1e35;
+  border-radius: 5px;
+  color: #dde;
+  font-size: 12px;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.text-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 100px;
+  overflow-y: auto;
+}
+.text-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #889;
+  background: #0a0a18;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.text-item button {
+  background: none; border: none;
+  color: #ff4d6d; cursor: pointer;
+  font-size: 12px; padding: 0; margin-left: auto;
+}
+
+/* ── MAIN ── */
+.main {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+#three-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hint-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: #2a2a44;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.badge-3d {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-size: 10px;
+  color: #ff4d6d;
+  background: #13131f;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid #ff4d6d33;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════ SIDEBAR ════════════════ -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    ✦ Print Lab 3D
+    <span>Three.js · WebGL</span>
+  </div>
+
+  <!-- Колір футболки -->
+  <div class="section">
+    <div class="section-title">Колір футболки</div>
+    <div class="swatches" id="swatches"></div>
+  </div>
+
+  <!-- Дизайн -->
+  <div class="section">
+    <div class="section-title">Дизайн / PNG</div>
+    <button class="btn btn-red" onclick="document.getElementById('file-in').click()">
+      ↑ &nbsp;Завантажити зображення
+    </button>
+    <input type="file" id="file-in" accept="image/*" style="display:none">
+    <div class="row">
+      <label>Масштаб</label>
+      <span id="scale-val" style="font-size:11px;color:#ff4d6d;min-width:28px;text-align:right">60%</span>
+    </div>
+    <input type="range" id="design-scale" min="10" max="100" value="60">
+    <div class="row">
+      <label>Зміщення Y</label>
+      <span id="offset-val" style="font-size:11px;color:#ff4d6d;min-width:28px;text-align:right">0</span>
+    </div>
+    <input type="range" id="design-offset" min="-100" max="100" value="0">
+    <button class="btn btn-ghost" onclick="clearDesign()">✕ Очистити дизайн</button>
+  </div>
+
+  <!-- Текст -->
+  <div class="section">
+    <div class="section-title">Текст на футболці</div>
+    <input type="text" id="txt-val" placeholder="Ваш текст...">
+    <select id="txt-font">
+      <option value="Arial Black">Arial Black</option>
+      <option value="Impact">Impact</option>
+      <option value="Arial">Arial</option>
+      <option value="Georgia">Georgia</option>
+      <option value="Courier New">Courier New</option>
+    </select>
+    <div class="row">
+      <label>Колір</label>
+      <input type="color" id="txt-color" value="#ffffff">
+      <label>Розмір</label>
+      <input type="range" id="txt-size" min="14" max="100" value="44" style="width:70px">
+    </div>
+    <button class="btn btn-blue" onclick="addText()">+ Додати рядок</button>
+    <div class="text-list" id="text-list"></div>
+  </div>
+
+  <!-- Перегляд -->
+  <div class="section">
+    <div class="section-title">Перегляд</div>
+    <button class="btn btn-dark" onclick="resetCamera()">⊙ Вид спереду</button>
+    <button class="btn btn-dark" onclick="viewBack()">↺ Вид ззаду</button>
+    <button class="btn btn-ghost" onclick="toggleAutoRotate()">⟳ Авто-обертання</button>
+  </div>
+
+  <!-- Export -->
+  <div class="section">
+    <div class="section-title">Експорт</div>
+    <button class="btn btn-green" onclick="download()">↓ Скачати PNG</button>
+  </div>
+</div>
+
+<!-- ════════════════ 3D CANVAS ════════════════ -->
+<div class="main">
+  <canvas id="three-canvas"></canvas>
+  <div class="hint-bar">Ліва кнопка — обертати &nbsp;·&nbsp; Колесо — зум &nbsp;·&nbsp; Права — переміщення</div>
+  <div class="badge-3d">3D</div>
+</div>
+
+<!-- ════════════════ THREE.JS ════════════════ -->
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Renderer ────────────────────────────────────────────────────
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// ── Scene & Camera ──────────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e0e1a);
+// Subtle fog for depth
+scene.fog = new THREE.FogExp2(0x0e0e1a, 0.04);
+
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
+camera.position.set(0, 0, 5.8);
+
+// ── OrbitControls ───────────────────────────────────────────────
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 2.5;
+controls.maxDistance = 14;
+controls.target.set(0, -0.15, 0);
+controls.update();
+
+// ── Lighting ────────────────────────────────────────────────────
+// Ambient
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+
+// Main light (top-right-front)
+const mainLight = new THREE.DirectionalLight(0xffffff, 1.8);
+mainLight.position.set(2, 5, 5);
+mainLight.castShadow = true;
+scene.add(mainLight);
+
+// Fill light (left)
+const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.55);
+fillLight.position.set(-4, 1, 2);
+scene.add(fillLight);
+
+// Rim / back light (warm)
+const rimLight = new THREE.DirectionalLight(0xffeecc, 0.3);
+rimLight.position.set(0, -4, -3);
+scene.add(rimLight);
+
+// Top hemisphere
+scene.add(new THREE.HemisphereLight(0x334466, 0x222233, 0.3));
+
+// ── Floor shadow catcher ─────────────────────────────────────────
+const shadowCatcher = new THREE.Mesh(
+  new THREE.PlaneGeometry(20, 20),
+  new THREE.ShadowMaterial({ opacity: 0.18 })
+);
+shadowCatcher.rotation.x = -Math.PI / 2;
+shadowCatcher.position.y = -2.2;
+shadowCatcher.receiveShadow = true;
+scene.add(shadowCatcher);
+
+// ── T-Shirt Shape ────────────────────────────────────────────────
+function buildTshirtShape() {
+  const s = new THREE.Shape();
+
+  // Bottom-left → up left body
+  s.moveTo(-1.0, -1.82);
+  s.lineTo(-1.0, 0.40);
+
+  // Left underarm curve (body → sleeve)
+  s.bezierCurveTo(-1.0, 0.54, -1.20, 0.58, -1.44, 0.48);
+  // Left sleeve bottom (going outward, slight downward slope)
+  s.lineTo(-2.18, 0.24);
+  // Left sleeve tip — rounded
+  s.bezierCurveTo(-2.36, 0.22, -2.44, 0.48, -2.32, 0.66);
+  // Left sleeve top edge (going back inward)
+  s.lineTo(-1.40, 0.98);
+  // Left shoulder curve up to collar
+  s.bezierCurveTo(-1.06, 1.12, -0.66, 1.22, -0.38, 1.17);
+
+  // Collar front neckline — slight U-dip
+  s.bezierCurveTo(-0.18, 1.16, -0.06, 1.04, 0, 1.04);
+  s.bezierCurveTo(0.06, 1.04, 0.18, 1.16, 0.38, 1.17);
+
+  // Right shoulder
+  s.bezierCurveTo(0.66, 1.22, 1.06, 1.12, 1.40, 0.98);
+  // Right sleeve top
+  s.lineTo(2.32, 0.66);
+  // Right sleeve tip
+  s.bezierCurveTo(2.44, 0.48, 2.36, 0.22, 2.18, 0.24);
+  // Right sleeve bottom
+  s.lineTo(1.44, 0.48);
+  // Right underarm
+  s.bezierCurveTo(1.20, 0.58, 1.0, 0.54, 1.0, 0.40);
+  // Right side down + bottom
+  s.lineTo(1.0, -1.82);
+  s.lineTo(-1.0, -1.82);
+
+  // Collar hole (crew neck circle)
+  const collar = new THREE.Path();
+  collar.absarc(0, 1.10, 0.33, 0, Math.PI * 2, true);
+  s.holes.push(collar);
+
+  return s;
+}
+
+const tshirtShape = buildTshirtShape();
+
+const extrudeSettings = {
+  depth: 0.16,
+  bevelEnabled: true,
+  bevelSegments: 4,
+  steps: 1,
+  bevelSize: 0.022,
+  bevelThickness: 0.022,
+};
+
+const bodyGeo = new THREE.ExtrudeGeometry(tshirtShape, extrudeSettings);
+
+// Center geometry at origin
+bodyGeo.computeBoundingBox();
+const geoCenter = new THREE.Vector3();
+bodyGeo.boundingBox.getCenter(geoCenter);
+bodyGeo.translate(-geoCenter.x, -geoCenter.y, -geoCenter.z);
+
+const bodyMat = new THREE.MeshStandardMaterial({
+  color: 0xf5f5f5,
+  roughness: 0.84,
+  metalness: 0.0,
+});
+
+const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+bodyMesh.castShadow = true;
+bodyMesh.receiveShadow = true;
+scene.add(bodyMesh);
+
+// Front face Z after centering (depth/2 = 0.08)
+const FRONT_Z = 0.08;
+
+// ── Design Canvas (chest texture) ────────────────────────────────
+const DS = 512; // canvas resolution
+const designCanvas = document.createElement('canvas');
+designCanvas.width = DS;
+designCanvas.height = DS;
+const ctx = designCanvas.getContext('2d');
+
+const designTex = new THREE.CanvasTexture(designCanvas);
+designTex.colorSpace = THREE.SRGBColorSpace;
+
+const designGeo = new THREE.PlaneGeometry(0.84, 0.92);
+const designMat = new THREE.MeshBasicMaterial({
+  map: designTex,
+  transparent: true,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+});
+
+const designMesh = new THREE.Mesh(designGeo, designMat);
+designMesh.position.set(0, 0.12, FRONT_Z + 0.004);
+scene.add(designMesh);
+
+// ── State ────────────────────────────────────────────────────────
+let currentImage = null;
+let textLines = [];
+
+function redraw() {
+  ctx.clearRect(0, 0, DS, DS);
+
+  if (currentImage) {
+    const scaleP = parseInt(document.getElementById('design-scale').value) / 100;
+    const offsetP = parseInt(document.getElementById('design-offset').value) / 100;
+    const w = DS * scaleP;
+    const h = (currentImage.naturalHeight / currentImage.naturalWidth) * w;
+    const x = (DS - w) / 2;
+    const y = (DS - h) / 2 - offsetP * DS * 0.3;
+    ctx.drawImage(currentImage, x, y, w, h);
+  }
+
+  // Text lines stacked
+  textLines.forEach((t, i) => {
+    ctx.font = `bold ${t.size}px "${t.font}", sans-serif`;
+    ctx.fillStyle = t.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 6;
+    const totalH = textLines.length * (t.size * 1.3);
+    const startY = DS / 2 - totalH / 2 + t.size * 0.65;
+    ctx.fillText(t.text, DS / 2, startY + i * t.size * 1.3);
+    ctx.shadowBlur = 0;
+  });
+
+  designTex.needsUpdate = true;
+}
+
+// ── Image upload ─────────────────────────────────────────────────
+document.getElementById('file-in').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => { currentImage = img; redraw(); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+document.getElementById('design-scale').addEventListener('input', e => {
+  document.getElementById('scale-val').textContent = e.target.value + '%';
+  redraw();
+});
+
+document.getElementById('design-offset').addEventListener('input', e => {
+  document.getElementById('offset-val').textContent = e.target.value;
+  redraw();
+});
+
+// ── Text management ──────────────────────────────────────────────
+function renderTextList() {
+  const el = document.getElementById('text-list');
+  el.innerHTML = '';
+  textLines.forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = 'text-item';
+    row.innerHTML = `<span style="color:${t.color}">■</span> <span>${t.text}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = '✕';
+    btn.onclick = () => { textLines.splice(i, 1); renderTextList(); redraw(); };
+    row.appendChild(btn);
+    el.appendChild(row);
+  });
+}
+
+window.addText = () => {
+  const text = document.getElementById('txt-val').value.trim();
+  if (!text) return;
+  textLines.push({
+    text,
+    color: document.getElementById('txt-color').value,
+    size: parseInt(document.getElementById('txt-size').value),
+    font: document.getElementById('txt-font').value,
+  });
+  renderTextList();
+  redraw();
+  document.getElementById('txt-val').value = '';
+};
+
+window.clearDesign = () => {
+  currentImage = null;
+  textLines = [];
+  renderTextList();
+  redraw();
+};
+
+// ── Color swatches ────────────────────────────────────────────────
+const PALETTE = [
+  ['#f5f5f5','Білий'], ['#1e1e1e','Чорний'], ['#d0d0d0','Сірий'],
+  ['#1a3a6e','Синій'], ['#8b0000','Червоний'], ['#2e4a2e','Олива'],
+  ['#3a2818','Коричневий'], ['#607080','Сталевий'], ['#2d1b5e','Фіолетовий'],
+  ['#c8a000','Гірчичний'], ['#a02050','Малиновий'], ['#1a5f7a','Морський'],
+];
+
+const swEl = document.getElementById('swatches');
+PALETTE.forEach(([hex, label], i) => {
+  const el = document.createElement('div');
+  el.className = 'swatch' + (i === 0 ? ' active' : '');
+  el.style.background = hex;
+  el.title = label;
+  if (hex === '#f5f5f5' || hex === '#d0d0d0') el.style.outline = '1px solid #444';
+  el.onclick = () => {
+    document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    bodyMat.color.set(hex);
+  };
+  swEl.appendChild(el);
+});
+
+// ── Camera controls ───────────────────────────────────────────────
+window.resetCamera = () => {
+  camera.position.set(0, 0, 5.8);
+  controls.target.set(0, -0.15, 0);
+  controls.update();
+};
+
+window.viewBack = () => {
+  camera.position.set(0, 0, -5.8);
+  controls.target.set(0, -0.15, 0);
+  controls.update();
+};
+
+let autoRotate = false;
+window.toggleAutoRotate = () => {
+  autoRotate = !autoRotate;
+  controls.autoRotate = autoRotate;
+  controls.autoRotateSpeed = 1.5;
+};
+
+// ── Download ──────────────────────────────────────────────────────
+window.download = () => {
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url; a.download = 'tshirt-3d.png'; a.click();
+};
+
+// ── Resize ────────────────────────────────────────────────────────
+function onResize() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// ── Animate ───────────────────────────────────────────────────────
+function tick() {
+  requestAnimationFrame(tick);
+  controls.update();
+  renderer.render(scene, camera);
+}
+tick();
+</script>
+</body>
+</html>

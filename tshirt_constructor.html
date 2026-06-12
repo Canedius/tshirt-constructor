@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Конструктор принту</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #0e0e1a;
+  color: #dde;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 230px;
+  min-width: 230px;
+  background: #13131f;
+  border-right: 1px solid #1e1e35;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: #1e1e35; }
+
+.sidebar-logo {
+  padding: 16px 18px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #ff4d6d;
+  border-bottom: 1px solid #1e1e35;
+  flex-shrink: 0;
+}
+
+.section {
+  padding: 12px 14px;
+  border-bottom: 1px solid #1a1a2e;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.section-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #444466;
+}
+
+.btn {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.1s;
+  width: 100%;
+  text-align: left;
+}
+.btn:active { transform: scale(0.97); }
+
+.btn-red   { background: #ff4d6d; color: #fff; }
+.btn-red:hover { background: #e83558; }
+.btn-blue  { background: #1b2a4a; color: #7ab3f5; }
+.btn-blue:hover { background: #243a60; }
+.btn-dark  { background: #1a1a2e; color: #9090b0; }
+.btn-dark:hover { background: #22223a; }
+.btn-green { background: #0d3321; color: #5dba7d; }
+.btn-green:hover { background: #154428; }
+.btn-ghost { background: transparent; border: 1px solid #2a2a40; color: #778; }
+.btn-ghost:hover { border-color: #444; color: #aaa; }
+
+/* Model tabs */
+.model-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mtab {
+  padding: 5px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  background: #1a1a2e;
+  color: #778;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+  font-weight: 600;
+}
+.mtab:hover { color: #aaa; }
+.mtab.active { background: #2a1a3a; color: #ff4d6d; border-color: #ff4d6d44; }
+
+/* Color chips */
+.color-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: border-color 0.15s, transform 0.12s;
+  position: relative;
+}
+.chip:hover { transform: scale(1.15); }
+.chip.active { border-color: #ff4d6d; }
+.chip[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #13131f;
+  color: #dde;
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  border: 1px solid #1e1e35;
+  z-index: 10;
+}
+
+/* Inputs */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row label { font-size: 11px; color: #667; flex: 1; }
+
+input[type="text"] {
+  width: 100%;
+  padding: 7px 10px;
+  background: #0a0a18;
+  border: 1px solid #1e1e35;
+  border-radius: 5px;
+  color: #dde;
+  font-size: 12px;
+  outline: none;
+}
+input[type="text"]:focus { border-color: #ff4d6d44; }
+
+input[type="color"] {
+  width: 30px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background: none;
+  padding: 0;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: #ff4d6d;
+}
+
+select {
+  width: 100%;
+  background: #0a0a18;
+  border: 1px solid #1e1e35;
+  border-radius: 5px;
+  color: #dde;
+  font-size: 12px;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.range-row { display: flex; flex-direction: column; gap: 4px; }
+.range-row .row { margin-top: -2px; }
+
+/* Loading overlay */
+#loading {
+  position: absolute;
+  inset: 0;
+  background: rgba(14,14,26,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #ff4d6d;
+  letter-spacing: 2px;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#loading.show { opacity: 1; pointer-events: auto; }
+
+/* ── MAIN ── */
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, #141428 0%, #0a0a18 100%);
+  position: relative;
+}
+
+.canvas-shadow {
+  border-radius: 4px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.7), 0 0 0 1px #1e1e35;
+  position: relative;
+}
+
+.hint-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: #2a2a44;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+#sel-info {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-size: 11px;
+  color: #ff4d6d;
+  background: #13131f;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid #1e1e35;
+  display: none;
+}
+
+#zone-toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+#zone-toggle-wrap label { cursor: pointer; font-size: 11px; color: #667; }
+input[type="checkbox"] { accent-color: #ff4d6d; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+<div class="sidebar">
+  <div class="sidebar-logo">✦ Print Lab</div>
+
+  <!-- Модель -->
+  <div class="section">
+    <div class="section-title">Модель</div>
+    <div class="model-tabs" id="model-tabs"></div>
+  </div>
+
+  <!-- Колір -->
+  <div class="section">
+    <div class="section-title">Колір</div>
+    <div class="color-chips" id="color-chips"></div>
+  </div>
+
+  <!-- Зображення -->
+  <div class="section">
+    <div class="section-title">Дизайн / Фото</div>
+    <button class="btn btn-red" onclick="document.getElementById('file-in').click()">
+      ↑ &nbsp;Завантажити фото / PNG
+    </button>
+    <input type="file" id="file-in" accept="image/*" style="display:none">
+    <button class="btn btn-blue" onclick="centerInZone()">⊙ Центрувати в зоні</button>
+    <button class="btn btn-ghost" onclick="clipToZone()">✂ Обрізати по зоні</button>
+  </div>
+
+  <!-- Текст -->
+  <div class="section">
+    <div class="section-title">Текст</div>
+    <input type="text" id="txt-val" placeholder="Ваш текст...">
+    <select id="txt-font">
+      <option value="Arial">Arial</option>
+      <option value="Impact">Impact</option>
+      <option value="Georgia">Georgia</option>
+      <option value="Courier New">Courier New</option>
+      <option value="Trebuchet MS">Trebuchet MS</option>
+    </select>
+    <div class="row">
+      <label>Колір</label>
+      <input type="color" id="txt-color" value="#ffffff">
+      <label>Розмір</label>
+      <input type="range" id="txt-size" min="10" max="120" value="32" style="width:70px">
+    </div>
+    <button class="btn btn-blue" onclick="addText()">+ Додати текст</button>
+  </div>
+
+  <!-- Виділення -->
+  <div class="section">
+    <div class="section-title">Виділений об'єкт</div>
+    <div class="range-row">
+      <div class="row">
+        <label>Прозорість</label>
+        <span id="opacity-val" style="font-size:11px;color:#ff4d6d;min-width:24px;text-align:right">100</span>
+      </div>
+      <input type="range" id="opacity-r" min="0" max="100" value="100" oninput="setOpacity(this.value)">
+    </div>
+    <div class="row">
+      <button class="btn btn-dark" style="flex:1;text-align:center" onclick="bringForward()">▲</button>
+      <button class="btn btn-dark" style="flex:1;text-align:center" onclick="sendBackward()">▼</button>
+      <button class="btn btn-dark" style="flex:1;text-align:center" onclick="flipH()">↔</button>
+      <button class="btn btn-dark" style="flex:1;text-align:center" onclick="flipV()">↕</button>
+    </div>
+    <button class="btn btn-ghost" style="color:#ff6060;border-color:#3a1a1a" onclick="deleteSelected()">✕ Видалити</button>
+  </div>
+
+  <!-- Зона друку -->
+  <div class="section">
+    <div class="section-title">Зона друку</div>
+    <div id="zone-toggle-wrap">
+      <input type="checkbox" id="zone-vis" checked onchange="toggleZone(this.checked)">
+      <label for="zone-vis">Показувати зону</label>
+    </div>
+  </div>
+
+  <!-- Дії -->
+  <div class="section">
+    <div class="section-title">Дії</div>
+    <button class="btn btn-dark" onclick="undo()">↩ Скасувати (Ctrl+Z)</button>
+    <button class="btn btn-ghost" onclick="clearUserObjects()">⌫ Очистити дизайн</button>
+  </div>
+
+  <!-- Експорт -->
+  <div class="section">
+    <div class="section-title">Експорт</div>
+    <button class="btn btn-green" onclick="dl('png')">↓ PNG (2×)</button>
+    <button class="btn btn-dark"  onclick="dl('jpeg')">↓ JPEG</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<div class="main">
+  <div class="canvas-shadow">
+    <div id="loading">Завантаження...</div>
+    <canvas id="c"></canvas>
+  </div>
+  <div class="hint-bar">
+    Перетягуй &nbsp;·&nbsp; Масштабуй за кутами &nbsp;·&nbsp; Обертай за верхнім маркером &nbsp;·&nbsp; Del — видалити
+  </div>
+  <div id="sel-info">✦ об'єкт</div>
+</div>
+
+<script>
+// ─── Data ──────────────────────────────────────────────────────
+const MODELS = {
+  KUF001: { label: 'KUF001', colors: ['BK','GF','KH','NU','PK','WH'] },
+  KUF004: { label: 'KUF004', colors: ['BK'] },
+  KUF005: { label: 'KUF005', colors: ['BK'] },
+  KUF006: { label: 'KUF006', colors: ['BK','GB','KT','NU','OG','PK','WH'] },
+  KUF007: { label: 'KUF007', colors: ['BK','WH'] },
+  KUF008: { label: 'KUF008', colors: ['BK','WH'] },
+  KUF009: { label: 'KUF009', colors: ['BK','WH'] },
+};
+
+const COLOR_META = {
+  BK: { label: 'Чорний',    hex: '#1a1a1a' },
+  WH: { label: 'Білий',     hex: '#e8e8e8' },
+  GF: { label: 'Графіт',    hex: '#484848' },
+  KH: { label: 'Хакі',      hex: '#5a5e30' },
+  NU: { label: 'Ню',        hex: '#c8a882' },
+  PK: { label: 'Рожевий',   hex: '#d46080' },
+  GB: { label: 'Блакитний', hex: '#506888' },
+  KT: { label: 'Капучино',  hex: '#7a5840' },
+  OG: { label: 'Олива',     hex: '#5a6030' },
+};
+
+// ─── Canvas ────────────────────────────────────────────────────
+const CW = 520, CH = 520;
+const canvas = new fabric.Canvas('c', {
+  width: CW, height: CH,
+  backgroundColor: '#0e0e1a',
+  preserveObjectStacking: true,
+});
+
+// Print zone config (relative to 520×520)
+// Adjust these after seeing actual photo layout:
+const PZ = { left: 168, top: 150, width: 184, height: 180 };
+
+let bgImg = null;
+let zoneRect = null;
+let currentModel = 'KUF001';
+let currentColor = 'BK';
+let undoStack = [];
+
+// ─── Build UI tabs ─────────────────────────────────────────────
+const tabsEl = document.getElementById('model-tabs');
+Object.keys(MODELS).forEach(id => {
+  const el = document.createElement('div');
+  el.className = 'mtab' + (id === currentModel ? ' active' : '');
+  el.textContent = MODELS[id].label;
+  el.onclick = () => selectModel(id);
+  el.dataset.id = id;
+  tabsEl.appendChild(el);
+});
+
+function renderColorChips() {
+  const el = document.getElementById('color-chips');
+  el.innerHTML = '';
+  MODELS[currentModel].colors.forEach(c => {
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (c === currentColor ? ' active' : '');
+    chip.style.background = COLOR_META[c].hex;
+    chip.title = COLOR_META[c].label;
+    if (c === 'WH' || c === 'NU') chip.style.outline = '1px solid #333';
+    chip.onclick = () => selectColor(c);
+    el.appendChild(chip);
+  });
+}
+
+function selectModel(id) {
+  currentModel = id;
+  document.querySelectorAll('.mtab').forEach(el => {
+    el.classList.toggle('active', el.dataset.id === id);
+  });
+  // Pick first available color for this model
+  const colors = MODELS[id].colors;
+  currentColor = colors.includes(currentColor) ? currentColor : colors[0];
+  renderColorChips();
+  loadPhoto();
+}
+
+function selectColor(c) {
+  currentColor = c;
+  renderColorChips();
+  loadPhoto();
+}
+
+// ─── Photo loading ─────────────────────────────────────────────
+function showLoading(v) {
+  document.getElementById('loading').classList.toggle('show', v);
+}
+
+function loadPhoto() {
+  const src = `photos/${currentModel}${currentColor}.webp`;
+  showLoading(true);
+
+  // Remove previous bg
+  if (bgImg) { canvas.remove(bgImg); bgImg = null; }
+  if (zoneRect) { canvas.remove(zoneRect); zoneRect = null; }
+
+  fabric.Image.fromURL(src, img => {
+    img.scaleToWidth(CW);
+    img.set({
+      left: 0, top: 0,
+      selectable: false, evented: false,
+      originX: 'left', originY: 'top',
+    });
+    bgImg = img;
+    canvas.insertAt(bgImg, 0);
+    buildZoneRect();
+    showLoading(false);
+    canvas.renderAll();
+  }, { crossOrigin: 'anonymous' });
+}
+
+function buildZoneRect() {
+  if (zoneRect) canvas.remove(zoneRect);
+  zoneRect = new fabric.Rect({
+    left: PZ.left, top: PZ.top,
+    width: PZ.width, height: PZ.height,
+    fill: 'transparent',
+    stroke: 'rgba(255,77,109,0.35)',
+    strokeWidth: 1,
+    strokeDashArray: [5, 4],
+    selectable: false, evented: false,
+    rx: 3, ry: 3,
+    visible: document.getElementById('zone-vis').checked,
+  });
+  // Insert after bgImg
+  const bgIdx = canvas.getObjects().indexOf(bgImg);
+  canvas.insertAt(zoneRect, bgIdx + 1);
+}
+
+// ─── Image upload ──────────────────────────────────────────────
+document.getElementById('file-in').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    fabric.Image.fromURL(ev.target.result, img => {
+      const maxW = PZ.width;
+      if (img.width > maxW) img.scaleToWidth(maxW);
+      img.set({
+        left: PZ.left + (PZ.width  - img.getScaledWidth())  / 2,
+        top:  PZ.top  + (PZ.height - img.getScaledHeight()) / 2,
+        cornerSize: 10, cornerColor: '#ff4d6d',
+        borderColor: '#ff4d6d', transparentCorners: false,
+      });
+      pushUndo();
+      canvas.add(img);
+      canvas.setActiveObject(img);
+      canvas.renderAll();
+    });
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+// ─── Design helpers ────────────────────────────────────────────
+function centerInZone() {
+  const obj = canvas.getActiveObject();
+  if (!obj) return;
+  obj.set({
+    left: PZ.left + PZ.width  / 2,
+    top:  PZ.top  + PZ.height / 2,
+    originX: 'center', originY: 'center',
+  });
+  obj.setCoords();
+  canvas.renderAll();
+}
+
+function clipToZone() {
+  const obj = canvas.getActiveObject();
+  if (!obj) return;
+  obj.clipPath = new fabric.Rect({
+    left: PZ.left, top: PZ.top,
+    width: PZ.width, height: PZ.height,
+    absolutePositioned: true,
+  });
+  canvas.renderAll();
+}
+
+// ─── Text ──────────────────────────────────────────────────────
+function addText() {
+  const str   = document.getElementById('txt-val').value.trim() || 'Текст';
+  const color = document.getElementById('txt-color').value;
+  const font  = document.getElementById('txt-font').value;
+  const size  = parseInt(document.getElementById('txt-size').value);
+  const t = new fabric.IText(str, {
+    left: PZ.left + PZ.width / 2,
+    top:  PZ.top  + PZ.height / 2,
+    originX: 'center', originY: 'center',
+    fontFamily: font, fontSize: size,
+    fill: color, fontWeight: 'bold', textAlign: 'center',
+    cornerSize: 10, cornerColor: '#ff4d6d',
+    borderColor: '#ff4d6d', transparentCorners: false,
+    shadow: new fabric.Shadow({ color:'rgba(0,0,0,0.5)', blur:6, offsetX:1, offsetY:2 }),
+  });
+  pushUndo();
+  canvas.add(t);
+  canvas.setActiveObject(t);
+  canvas.renderAll();
+}
+
+// ─── Object controls ───────────────────────────────────────────
+function setOpacity(val) {
+  document.getElementById('opacity-val').textContent = val;
+  const obj = canvas.getActiveObject();
+  if (obj) { obj.set('opacity', val / 100); canvas.renderAll(); }
+}
+function bringForward()  { const o = canvas.getActiveObject(); if(o){ canvas.bringForward(o); canvas.renderAll(); } }
+function sendBackward()  { const o = canvas.getActiveObject(); if(o){ canvas.sendBackwards(o); canvas.renderAll(); } }
+function flipH()         { const o = canvas.getActiveObject(); if(o){ o.set('flipX', !o.flipX); canvas.renderAll(); } }
+function flipV()         { const o = canvas.getActiveObject(); if(o){ o.set('flipY', !o.flipY); canvas.renderAll(); } }
+function deleteSelected(){ canvas.getActiveObjects().forEach(o=>canvas.remove(o)); canvas.discardActiveObject(); canvas.renderAll(); }
+
+function clearUserObjects() {
+  const keep = new Set([bgImg, zoneRect]);
+  canvas.getObjects().filter(o => !keep.has(o)).forEach(o => canvas.remove(o));
+  canvas.renderAll();
+}
+
+function toggleZone(v) {
+  if (zoneRect) { zoneRect.set('visible', v); canvas.renderAll(); }
+}
+
+// ─── Selection ─────────────────────────────────────────────────
+const selInfo = document.getElementById('sel-info');
+canvas.on('selection:created', syncSel);
+canvas.on('selection:updated', syncSel);
+canvas.on('selection:cleared', () => {
+  selInfo.style.display = 'none';
+  document.getElementById('opacity-r').value = 100;
+  document.getElementById('opacity-val').textContent = '100';
+});
+
+function syncSel() {
+  const obj = canvas.getActiveObject();
+  if (!obj) return;
+  const op = Math.round((obj.opacity ?? 1) * 100);
+  document.getElementById('opacity-r').value = op;
+  document.getElementById('opacity-val').textContent = op;
+  const types = { 'i-text':'Текст', 'image':'Зображення' };
+  selInfo.textContent = '✦ ' + (types[obj.type] || 'Об\'єкт');
+  selInfo.style.display = 'block';
+}
+
+// ─── Undo ──────────────────────────────────────────────────────
+function pushUndo() {
+  undoStack.push(canvas.toJSON());
+  if (undoStack.length > 20) undoStack.shift();
+}
+function undo() {
+  if (!undoStack.length) return;
+  const state = undoStack.pop();
+  canvas.loadFromJSON(state, () => {
+    // Restore refs
+    canvas.getObjects().forEach(o => {
+      if (o.type === 'image' && o.selectable === false) bgImg = o;
+      if (o.type === 'rect'  && o.selectable === false) zoneRect = o;
+    });
+    canvas.renderAll();
+  });
+}
+
+// ─── Keyboard ──────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+});
+
+// ─── Export ────────────────────────────────────────────────────
+function dl(fmt) {
+  canvas.discardActiveObject();
+  if (zoneRect) zoneRect.set('visible', false);
+  canvas.renderAll();
+
+  const data = canvas.toDataURL({ format: fmt, quality: 0.95, multiplier: fmt==='png' ? 2 : 1 });
+
+  if (zoneRect) zoneRect.set('visible', document.getElementById('zone-vis').checked);
+  canvas.renderAll();
+
+  const a = document.createElement('a');
+  a.href = data;
+  a.download = `${currentModel}${currentColor}-design.${fmt}`;
+  a.click();
+}
+
+// ─── Init ──────────────────────────────────────────────────────
+renderColorChips();
+loadPhoto();
+</script>
+</body>
+</html>
